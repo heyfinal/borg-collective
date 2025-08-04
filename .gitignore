@@ -1,0 +1,93 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# Virtual environments
+.env
+.venv
+env/
+venv/
+ENV/
+env.bak/
+venv.bak/
+
+# API Keys and secrets
+*.key
+keys/
+secrets/
+.env*
+config.ini
+settings.json
+
+# BORG-specific
+/opt/borg/keys/
+*.db
+*.sqlite
+*.sqlite3
+memory.db
+ai_communications.db
+borg_*.log
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# Testing
+.coverage
+.pytest_cache/
+.tox/
+htmlcov/
+
+# Logs
+*.log
+logs/
+
+# Temporary files
+*.tmp
+*.temp
+temp/
+tmp/
+
+# Personal info (should be removed but just in case)
+*daniel*
+*personal*
+*private*
+192.168.*
+*.176*
+*Tiny2026*
+*minime123*
+
+# Deployment specific
+deploy_config.local
+.deploy_settings

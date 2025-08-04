@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BORG Collective Dashboard</title>
+    <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.0.1/socket.io.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Courier New', monospace;
+            background: linear-gradient(135deg, #0c0c0c 0%, #1a1a1a 100%);
+            color: #00ff00;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        
+        .header {
+            background: rgba(0, 0, 0, 0.8);
+            padding: 20px;
+            text-align: center;
+            border-bottom: 2px solid #00ff00;
+            box-shadow: 0 2px 10px rgba(0, 255, 0, 0.3);
+        }
+        
+        .ascii-art {
+            font-size: 8px;
+            line-height: 1;
+            color: #00ff00;
+            text-shadow: 0 0 10px #00ff00;
+            margin-bottom: 10px;
+        }
+        
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+            padding: 20px;
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        
+        .card {
+            background: rgba(0, 0, 0, 0.7);
+            border: 1px solid #00ff00;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 4px 20px rgba(0, 255, 0, 0.2);
+            transition: all 0.3s ease;
+        }
+        
+        .card:hover {
+            box-shadow: 0 6px 30px rgba(0, 255, 0, 0.4);
+            transform: translateY(-5px);
+        }
+        
+        .card h3 {
+            color: #00ff00;
+            margin-bottom: 15px;
+            text-shadow: 0 0 5px #00ff00;
+            border-bottom: 1px solid #00ff00;
+            padding-bottom: 5px;
+        }
+        
+        .metric {
+            display: flex;
+            justify-content: space-between;
+            margin: 10px 0;
+            padding: 8px;
+            background: rgba(0, 255, 0, 0.1);
+            border-radius: 5px;
+        }
+        
+        .metric-value {
+            color: #ffffff;
+            font-weight: bold;
+        }
+        
+        .status-indicator {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            display: inline-block;
+            margin-right: 8px;
+        }
+        
+        .online { background: #00ff00; box-shadow: 0 0 10px #00ff00; }
+        .warning { background: #ffff00; box-shadow: 0 0 10px #ffff00; }
+        .error { background: #ff0000; box-shadow: 0 0 10px #ff0000; }
+        
+        .progress-bar {
+            width: 100%;
+            height: 20px;
+            background: rgba(0, 0, 0, 0.5);
+            border: 1px solid #00ff00;
+            border-radius: 10px;
+            overflow: hidden;
+            margin: 10px 0;
+        }
+        
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #00ff00, #00aa00);
+            transition: width 0.5s ease;
+            box-shadow: 0 0 10px rgba(0, 255, 0, 0.5);
+        }
+        
+        .chart-container {
+            height: 300px;
+            margin: 15px 0;
+        }
+        
+        .footer {
+            text-align: center;
+            padding: 20px;
+            color: #666;
+            border-top: 1px solid #333;
+            margin-top: 40px;
+        }
+        
+        .last-update {
+            position: fixed;
+            top: 10px;
+            right: 10px;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 10px;
+            border: 1px solid #00ff00;
+            border-radius: 5px;
+            font-size: 12px;
+        }
+        
+        @keyframes pulse {
+            0% { text-shadow: 0 0 5px #00ff00; }
+            50% { text-shadow: 0 0 20px #00ff00, 0 0 30px #00ff00; }
+            100% { text-shadow: 0 0 5px #00ff00; }
+        }
+        
+        .pulsing {
+            animation: pulse 2s infinite;
+        }
+    </style>
+</head>
+<body>
+    <div class="last-update">
+        Last Update: <span id="lastUpdate">--</span>
+    </div>
+    
+    <div class="header">
+        <pre class="ascii-art">
+8 888888888o       ,o888888o.     8 888888888o.      ,o888888o.    
+8 8888    `88.  . 8888     `88.   8 8888    `88.    8888     `88.  
+8 8888     `88 ,8 8888       `8b  8 8888     `88 ,8 8888       `8. 
+8 8888     ,88 88 8888        `8b 8 8888     ,88 88 8888           
+8 8888.   ,88' 88 8888         88 8 8888.   ,88' 88 8888           
+8 8888888888   88 8888         88 8 888888888P'  88 8888           
+8 8888    `88. 88 8888        ,8P 8 8888`8b      88 8888   8888888 
+8 8888      88 `8 8888       ,8P  8 8888 `8b.    `8 8888       .8' 
+8 8888    ,88'  ` 8888     ,88'   8 8888   `8b.     8888     ,88'  
+8 888888888P       `8888888P'     8 8888     `88.    `8888888P'
+        </pre>
+        <h1 class="pulsing">🤖 BORG Collective Dashboard</h1>
+        <p>Collective Hive Memory & Autonomous AI System</p>
+    </div>
+    
+    <div class="dashboard-grid">
+        <!-- System Status -->
+        <div class="card">
+            <h3>🖥️ System Status</h3>
+            <div class="metric">
+                <span>CPU Usage:</span>
+                <span class="metric-value" id="cpuUsage">--</span>
+            </div>
+            <div class="progress-bar">
+                <div class="progress-fill" id="cpuProgress" style="width: 0%"></div>
+            </div>
+            
+            <div class="metric">
+                <span>Memory Usage:</span>
+                <span class="metric-value" id="memoryUsage">--</span>
+            </div>
+            <div class="progress-bar">
+                <div class="progress-fill" id="memoryProgress" style="width: 0%"></div>
+            </div>
+            
+            <div class="metric">
+                <span>Disk Usage:</span>
+                <span class="metric-value" id="diskUsage">--</span>
+            </div>
+            <div class="progress-bar">
+                <div class="progress-fill" id="diskProgress" style="width: 0%"></div>
+            </div>
+        </div>
+        
+        <!-- BORG Memory -->
+        <div class="card">
+            <h3>🧠 BORG Memory</h3>
+            <div class="metric">
+                <span>Conversations:</span>
+                <span class="metric-value" id="conversations">--</span>
+            </div>
+            <div class="metric">
+                <span>Knowledge Base:</span>
+                <span class="metric-value" id="knowledge">--</span>
+            </div>
+            <div class="metric">
+                <span>Task Patterns:</span>
+                <span class="metric-value" id="patterns">--</span>
+            </div>
+            <div class="metric">
+                <span>Memory Quality:</span>
+                <span class="metric-value" id="memoryQuality">--</span>
+            </div>
+        </div>
+        
+        <!-- Task Processing -->
+        <div class="card">
+            <h3>📋 Task Processing</h3>
+            <div class="metric">
+                <span><span class="status-indicator online"></span>Pending:</span>
+                <span class="metric-value" id="tasksPending">--</span>
+            </div>
+            <div class="metric">
+                <span><span class="status-indicator online"></span>Completed:</span>
+                <span class="metric-value" id="tasksCompleted">--</span>
+            </div>
+            <div class="metric">
+                <span><span class="status-indicator warning"></span>Responses:</span>
+                <span class="metric-value" id="tasksResponses">--</span>
+            </div>
+            <div class="metric">
+                <span><span class="status-indicator error"></span>Errors:</span>
+                <span class="metric-value" id="tasksErrors">--</span>
+            </div>
+        </div>
+        
+        <!-- AI Cost Tracking -->
+        <div class="card">
+            <h3>💰 AI Cost Tracking</h3>
+            <div class="metric">
+                <span>Total Cost:</span>
+                <span class="metric-value" id="totalCost">$--</span>
+            </div>
+            <div class="metric">
+                <span>Avg per Conversation:</span>
+                <span class="metric-value" id="avgCost">$--</span>
+            </div>
+            <div class="chart-container" id="costChart"></div>
+        </div>
+        
+        <!-- AI Model Usage -->
+        <div class="card">
+            <h3>🤖 AI Model Usage</h3>
+            <div class="chart-container" id="modelChart"></div>
+        </div>
+        
+        <!-- System Health -->
+        <div class="card">
+            <h3>💚 System Health</h3>
+            <div class="metric">
+                <span><span class="status-indicator online"></span>BORG Daemon:</span>
+                <span class="metric-value" id="daemonStatus">Active</span>
+            </div>
+            <div class="metric">
+                <span><span class="status-indicator online"></span>Memory System:</span>
+                <span class="metric-value" id="memoryStatus">Operational</span>
+            </div>
+            <div class="metric">
+                <span><span class="status-indicator online"></span>AI Router:</span>
+                <span class="metric-value" id="routerStatus">Online</span>
+            </div>
+            <div class="metric">
+                <span><span class="status-indicator online"></span>Uptime:</span>
+                <span class="metric-value" id="uptime">--</span>
+            </div>
+        </div>
+    </div>
+    
+    <div class="footer">
+        <p>🤖 BORG Collective - Resistance is futile. You will be assisted.</p>
+        <p>Real-time monitoring • Auto-refresh every 30 seconds</p>
+    </div>
+
+    <script>
+        const socket = io();
+        
+        socket.on('connect', function() {
+            console.log('Connected to BORG Dashboard');
+            updateDashboard();
+        });
+        
+        socket.on('dashboard_update', function(data) {
+            updateDashboardData(data);
+        });
+        
+        function updateDashboard() {
+            fetch('/api/stats')
+                .then(response => response.json())
+                .then(data => updateDashboardData(data))
+                .catch(error => console.error('Error:', error));
+        }
+        
+        function updateDashboardData(data) {
+            const now = new Date().toLocaleTimeString();
+            document.getElementById('lastUpdate').textContent = now;
+            
+            if (data.system) {
+                // System metrics
+                document.getElementById('cpuUsage').textContent = data.system.cpu_percent + '%';
+                document.getElementById('cpuProgress').style.width = data.system.cpu_percent + '%';
+                
+                document.getElementById('memoryUsage').textContent = 
+                    `${data.system.memory_used_gb}GB / ${data.system.memory_total_gb}GB (${data.system.memory_percent}%)`;
+                document.getElementById('memoryProgress').style.width = data.system.memory_percent + '%';
+                
+                document.getElementById('diskUsage').textContent = 
+                    `${data.system.disk_used_gb}GB / ${data.system.disk_total_gb}GB (${data.system.disk_percent}%)`;
+                document.getElementById('diskProgress').style.width = data.system.disk_percent + '%';
+            }
+            
+            if (data.borg) {
+                // BORG memory stats
+                document.getElementById('conversations').textContent = data.borg.conversation_logs_count || 0;
+                document.getElementById('knowledge').textContent = data.borg.knowledge_base_count || 0;
+                document.getElementById('patterns').textContent = data.borg.task_patterns_count || 0;
+                document.getElementById('memoryQuality').textContent = 
+                    Math.round((data.borg.avg_knowledge_confidence || 0) * 100) + '%';
+            }
+            
+            if (data.tasks) {
+                // Task processing
+                document.getElementById('tasksPending').textContent = data.tasks.pending || 0;
+                document.getElementById('tasksCompleted').textContent = data.tasks.completed || 0;
+                document.getElementById('tasksResponses').textContent = data.tasks.responses || 0;
+                document.getElementById('tasksErrors').textContent = data.tasks.errors || 0;
+            }
+            
+            if (data.costs) {
+                // Cost tracking
+                document.getElementById('totalCost').textContent = '$' + (data.costs.total_cost || 0).toFixed(4);
+                document.getElementById('avgCost').textContent = '$' + (data.costs.avg_cost || 0).toFixed(4);
+                
+                // Update cost chart
+                updateCostChart(data.costs);
+                
+                // Update model usage chart
+                updateModelChart(data.costs.model_usage || {});
+            }
+        }
+        
+        function updateCostChart(costs) {
+            const modelUsage = costs.model_usage || {};
+            const models = Object.keys(modelUsage);
+            const costData = models.map(model => modelUsage[model].total_cost || 0);
+            
+            if (models.length > 0) {
+                const trace = {
+                    x: models,
+                    y: costData,
+                    type: 'bar',
+                    marker: {
+                        color: 'rgba(0, 255, 0, 0.7)',
+                        line: {
+                            color: '#00ff00',
+                            width: 1
+                        }
+                    }
+                };
+                
+                const layout = {
+                    title: {
+                        text: 'Cost by Model',
+                        font: { color: '#00ff00' }
+                    },
+                    paper_bgcolor: 'rgba(0,0,0,0)',
+                    plot_bgcolor: 'rgba(0,0,0,0)',
+                    font: { color: '#00ff00' },
+                    xaxis: { color: '#00ff00' },
+                    yaxis: { color: '#00ff00' }
+                };
+                
+                Plotly.newPlot('costChart', [trace], layout, {displayModeBar: false});
+            }
+        }
+        
+        function updateModelChart(modelUsage) {
+            const models = Object.keys(modelUsage);
+            const usageCounts = models.map(model => modelUsage[model].usage_count || 0);
+            
+            if (models.length > 0) {
+                const trace = {
+                    labels: models,
+                    values: usageCounts,
+                    type: 'pie',
+                    marker: {
+                        colors: ['#00ff00', '#00aa00', '#00dd00', '#00cc00'],
+                        line: {
+                            color: '#000000',
+                            width: 2
+                        }
+                    }
+                };
+                
+                const layout = {
+                    title: {
+                        text: 'Model Usage Distribution',
+                        font: { color: '#00ff00' }
+                    },
+                    paper_bgcolor: 'rgba(0,0,0,0)',
+                    plot_bgcolor: 'rgba(0,0,0,0)',
+                    font: { color: '#00ff00' }
+                };
+                
+                Plotly.newPlot('modelChart', [trace], layout, {displayModeBar: false});
+            }
+        }
+        
+        // Auto-refresh every 30 seconds
+        setInterval(updateDashboard, 30000);
+        
+        // Initial load
+        updateDashboard();
+    </script>
+</body>
+</html>
